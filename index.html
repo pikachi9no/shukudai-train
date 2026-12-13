@@ -99,6 +99,20 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;border:1px solid v
 .dots span{width:22px;height:22px;border-radius:50%;background:var(--lc)}
 .dots span.new{animation:pop .6s ease-out}
 #ride .msg{font-size:16px}
+#ride .track{position:relative;width:min(560px,84vw);height:64px;overflow:hidden}
+#ride .poles{position:absolute;left:0;right:0;top:8px;bottom:12px;background:repeating-linear-gradient(90deg,transparent 0 118px,#1a1c19 118px 120px);animation:poles 6s linear infinite}
+@keyframes poles{from{background-position:0 0}to{background-position:-120px 0}}
+#ride .rail{position:absolute;left:0;right:0;bottom:10px;height:2px;background:#2a2d29}
+#ride .st{position:absolute;bottom:6px;width:10px;height:10px;border-radius:50%;background:#2a2d29}
+#ride .st.a{left:0}
+#ride .st.b{right:0}
+#ride .tr{position:absolute;bottom:11px;left:0;width:110px;transition:left 1s linear}
+#ride .tr svg{display:block;width:110px;height:auto}
+#ride .tr .sk{display:none}
+#ride.isShin .tr .sk{display:block}
+#ride.isShin .tr .lc{display:none}
+#ride .tl{display:flex;justify-content:space-between;width:min(560px,84vw);font-size:14px;color:#4a4e48;margin-top:-14px}
+@media(prefers-reduced-motion:reduce){#ride .poles{animation:none}#ride .tr{transition:none}}
 #ride .rk{display:block;font-size:clamp(18px,3.5vw,26px);color:#8b9187;margin-top:8px;line-height:1.3}
 #ride button{background:#1d1f1d;color:#aab0a6;font-size:20px;padding:0 28px}
 #res{background:color-mix(in srgb,var(--bg) 96%,transparent);color:var(--ink)}
@@ -188,6 +202,11 @@ textarea{display:block;width:100%;font:inherit;font-size:16px;border:1px solid v
 
 <div class="ov" id="ride" role="dialog" aria-label="走っています">
   <div class="nx" id="rideNext"></div>
+  <div class="track" aria-hidden="true">
+    <div class="poles"></div><div class="rail"></div><span class="st a"></span><span class="st b"></span>
+    <div class="tr" id="tr"><svg class="sk" viewBox="0 0 110 30"><path d="M2 8a6 6 0 0 1 6-6H66C84 2 98 8 107 17v3a2 2 0 0 1-2 2H8a6 6 0 0 1-6-6z" fill="#343833"></path><path d="M2 15H103l3 2.5H2z" fill="var(--lc)" opacity=".45"></path><path d="M72 5c10 0 18 4 24 8H84c-4-4-8-6-12-6z" fill="#10120f"></path><g fill="#10120f"><rect x="10" y="7" width="5" height="4" rx="1"></rect><rect x="19" y="7" width="5" height="4" rx="1"></rect><rect x="28" y="7" width="5" height="4" rx="1"></rect><rect x="37" y="7" width="5" height="4" rx="1"></rect><rect x="46" y="7" width="5" height="4" rx="1"></rect><rect x="55" y="7" width="5" height="4" rx="1"></rect><rect x="64" y="7" width="5" height="4" rx="1"></rect></g><g fill="#1e201d"><circle cx="16" cy="24.5" r="3"></circle><circle cx="25" cy="24.5" r="3"></circle><circle cx="72" cy="24.5" r="3"></circle><circle cx="81" cy="24.5" r="3"></circle></g></svg><svg class="lc" viewBox="0 0 110 30"><rect x="2" y="2" width="104" height="20" rx="6" fill="#2a2d29"></rect><rect x="2" y="15" width="104" height="3" fill="var(--lc)" opacity=".45"></rect><g fill="#10120f"><rect x="10" y="6" width="12" height="7" rx="1.5"></rect><rect x="28" y="6" width="12" height="7" rx="1.5"></rect><rect x="46" y="6" width="12" height="7" rx="1.5"></rect><rect x="64" y="6" width="12" height="7" rx="1.5"></rect><rect x="82" y="6" width="12" height="7" rx="1.5"></rect></g><path d="M100 4h3a4 4 0 0 1 3 4v8h-6z" fill="#343731"></path><g fill="#1e201d"><circle cx="18" cy="25" r="4"></circle><circle cx="30" cy="25" r="4"></circle><circle cx="80" cy="25" r="4"></circle><circle cx="92" cy="25" r="4"></circle></g></svg></div>
+  </div>
+  <div class="tl" aria-hidden="true"><span id="tlA"></span><span id="tlB"></span></div>
   <div class="dots" id="rideDots"></div>
   <div class="msg" id="rideMsg">画面は 見ないで 宿題を がんばろう</div>
   <button id="arrive">とう着（終わり）</button>
@@ -357,6 +376,79 @@ async function save(celebrate) {
   if (celebrate) showCelebration();
 }
 
+const SHIN = {
+  tk:['long',40,'dots',1,15,0,0,4,'#343833'],
+  sy:['beak',46,'band',2,14,1,0,4,'#30332f'],
+  ky:['round',28,'wide',1,16,0,1,4,'#383b36'],
+  nk:['wedge',30,'dots',2,15,0,0,5,'#343833'],
+  th:['long',52,'band',1,13,1,0,5,'#30332f'],
+  hh:['long',48,'wide',2,13,0,0,4,'#383b36'],
+  jo:['round',34,'dots',1,17,0,1,3,'#343833'],
+  hr:['beak',36,'wide',2,16,0,1,4,'#30332f',1],
+  ak:['wedge',40,'band',1,15,0,0,6,'#383b36'],
+  ym:['round',30,'band',2,14,0,0,6,'#343833'],
+  gl:['wedge',26,'dots',1,15,1,1,4,'#30332f'],
+  hm:['beak',30,'dots',1,15,0,0,4,'#383b36']
+};
+function shinParts(id, flat) {
+  const [nose, L, win, ns, sy, roof, skirt, t, body, plow] = SHIN[id] || SHIN.tk;
+  const e = 108 - L;
+  const noseP = {
+    long: `M${e} ${t}C${e + L * .5} ${t} 108 14 108 19V22H${e}z`,
+    beak: `M${e} ${t}C${e + L * .6} ${t + 2} 106 16 108 21L106 22H${e}z`,
+    round: `M${e} ${t}C${e + L} ${t} 108 ${t + 6} 108 16V22H${e}z`,
+    wedge: `M${e} ${t}L108 18V22H${e}z`
+  }[nose];
+  let s = (flat ? `<path d="M1 ${t}H${e + 1}V22H1z" fill="${body}"/>` : `<path d="M8 ${t}H${e + 1}V22H8Q2 22 2 16V${t + 6}Q2 ${t} 8 ${t}z" fill="${body}"/>`) + `<path d="${noseP}" fill="${body}"/>`;
+  if (roof) s += `<path d="M38 ${t}q7 -3.5 14 0z" fill="${body}"/>`;
+  s += nose === 'wedge'
+    ? `<path d="M${e + L * .1} ${t + 1.5}L${e + L * .45} ${t + (18 - t) * .45 + 1}H${e + L * .14}z" fill="#10120f"/>`
+    : `<path d="M${e + L * .18} ${t + 2}Q${e + L * .5} ${t + 2.5} ${e + L * .68} ${t + 7}H${e + L * .22}z" fill="#10120f"/>`;
+  s += `<rect x="2" y="${sy}" width="${e + L * .8 - 2}" height="2" fill="var(--lc)" opacity=".45"/>`;
+  if (ns > 1) s += `<rect x="2" y="${sy + 3}" width="${e + L * .7 - 2}" height="1" fill="var(--lc)" opacity=".3"/>`;
+  const wy = t + 3;
+  if (win === 'band') s += `<rect x="9" y="${wy}" width="${e - 13}" height="4" rx="1.5" fill="#10120f"/>`;
+  else { const w = win === 'wide' ? 8 : 5, h = win === 'wide' ? 5 : 4; for (let x = 9; x + w < e - 3; x += w + 4) s += `<rect x="${x}" y="${wy}" width="${w}" height="${h}" rx="1" fill="#10120f"/>`; }
+  if (skirt) s += `<rect x="3" y="20.5" width="${e + L * .6}" height="1.5" fill="#262825"/>`;
+  s += `<circle cx="106" cy="19.5" r=".9" fill="#4a4e48"/>`;
+  if (plow) s += `<path d="M${e + L * .5} 21.5H106L109.5 26.5H${e + L * .42}z" fill="#3c3f3a"/><path d="M${e + L * .62} 23.5H107" stroke="#262825" stroke-width=".8"/>`;
+  s += `<g fill="#1e201d"><circle cx="16" cy="24.5" r="3"/><circle cx="25" cy="24.5" r="3"/><circle cx="${e - 14}" cy="24.5" r="3"/><circle cx="${e - 5}" cy="24.5" r="3"/></g>`;
+  return s;
+}
+
+const CARS = {tk:16, sy:16, ky:8, nk:6, th:10, hh:10, jo:12, hr:12, ak:7, ym:7, gl:12, hm:8};
+function midParts(id, x, i) {
+  const [nose, L, win, ns, sy, roof, skirt, t, body] = SHIN[id] || SHIN.tk;
+  let s = `<rect x="${x}" y="${t}" width="70" height="${22 - t}" fill="${body}"/>`;
+  if (roof && i % 3 === 1) s += `<path d="M${x + 28} ${t}q7 -3.5 14 0z" fill="${body}"/>`;
+  s += `<rect x="${x}" y="${sy}" width="70" height="2" fill="var(--lc)" opacity=".45"/>`;
+  if (ns > 1) s += `<rect x="${x}" y="${sy + 3}" width="70" height="1" fill="var(--lc)" opacity=".3"/>`;
+  const wy = t + 3;
+  if (win === 'band') s += `<rect x="${x + 5}" y="${wy}" width="60" height="4" rx="1.5" fill="#10120f"/>`;
+  else { const w = win === 'wide' ? 8 : 5, h = win === 'wide' ? 5 : 4; for (let k = x + 5; k + w <= x + 66; k += w + 4) s += `<rect x="${k}" y="${wy}" width="${w}" height="${h}" rx="1" fill="#10120f"/>`; }
+  if (skirt) s += `<rect x="${x}" y="20.5" width="70" height="1.5" fill="#262825"/>`;
+  s += `<g fill="#1e201d"><circle cx="${x + 9}" cy="24.5" r="3"/><circle cx="${x + 18}" cy="24.5" r="3"/><circle cx="${x + 52}" cy="24.5" r="3"/><circle cx="${x + 61}" cy="24.5" r="3"/></g>`;
+  return s;
+}
+const MARKS = {tk:{g:[7,8,9]}, sy:{g:[7,8,9]}, ky:{g:[5]}, hm:{g:[5]}, th:{gc:[0],g:[1]}, hh:{gc:[0],g:[1]}, jo:{gc:[0],g:[1]}, hr:{gc:[0],g:[1]}, gl:{gc:[0],g:[1]}, ak:{g:['last']}, ym:{g:['last']}};
+function markSvg(kind, cx, cy, body) {
+  let s = `<rect x="${cx - 3.5}" y="${cy - 3.5}" width="7" height="7" fill="${body}"/>`;
+  if (kind === 'gc') s += `<circle cx="${cx}" cy="${cy}" r="1.9" fill="none" stroke="#c9a227" stroke-width="1.2"/>`;
+  else s += `<rect x="${cx - 1.9}" y="${cy - 1.9}" width="3.8" height="3.8" rx=".4" fill="#3d8b45"/>`;
+  return s;
+}
+function trainSvg(id) {
+  const n = CARS[id] || 8, G = 1.5, lead = shinParts(id, true), cfg = SHIN[id] || SHIN.tk;
+  let s = `<g transform="translate(110 0) scale(-1 1)">${lead}</g>`, x = 110 + G;
+  const mids = [];
+  for (let i = 0; i < n - 2; i++) { mids.push(x); s += midParts(id, x, i); x += 70 + G; }
+  s += `<g transform="translate(${x} 0)">${lead}</g>`;
+  const M = MARKS[id] || {}, cy = cfg[7] + 5.5;
+  const posX = p => p === 0 ? x + 22 : p === n - 1 ? 88 : mids[n - 2 - p] + 8;
+  for (const kind of ['gc', 'g']) for (let p of (M[kind] || [])) { if (p === 'last') p = n - 1; if (p < n) s += markSvg(kind, posX(p), cy, cfg[8]); }
+  return {svg: s, w: x + 110};
+}
+
 /* ---- ride ---- */
 let rideStart = 0, tick = 0, wake = null, shown = 0;
 function rideInfo() {
@@ -372,6 +464,17 @@ function drawRide() {
   const nx = stationAt(n + 1), l = L();
   const end = !l.loop && stPos() + n >= l.st.length - 1;
   $('rideNext').innerHTML = end ? '終点に 着きました' : `次は<span class="rk">${nx.k}</span><b>${nx.n}</b>`;
+  {
+    const per = perStation(), el = Date.now() - rideStart + (S.carry || 0);
+    const frac = end ? 1 : (el % per) / per;
+    const tr = $('tr');
+    if (frac < (tr._f || 0)) { tr.style.transition = 'none'; tr.style.left = '0px'; void tr.offsetWidth; tr.style.transition = ''; }
+    tr._f = frac;
+    const lw = tr._lw || 110, tw = tr._tw || 110;
+    tr.style.left = `calc((100% - ${lw}px) * ${frac.toFixed(4)} + ${lw - tw}px)`;
+    $('tlA').textContent = stationAt(n).n;
+    $('tlB').textContent = end ? '' : nx.n;
+  }
   if (n !== shown || !$('rideDots').children.length) {
     $('rideDots').innerHTML = Array.from({length: n}, (_, i) => `<span class="${i >= shown ? 'new' : ''}"></span>`).join('');
     if (n > shown) { try { navigator.vibrate && navigator.vibrate(200); } catch (e) {} }
@@ -383,6 +486,19 @@ async function startRide(resumeAt) {
   lsSet(LS + '-ride', JSON.stringify({t: rideStart, line: S.line}));
   shown = -1; $('rideDots').innerHTML = '';
   $('ride').classList.add('show');
+  $('ride').classList.toggle('isShin', L().cat === 'shin');
+  {
+    const tr = $('tr'), sk = tr.querySelector('.sk'), SC = 0.8;
+    tr.style.width = '110px'; tr._lw = 110; tr._tw = 110; tr._f = 0;
+    if (L().cat === 'shin') {
+      try {
+        const T = trainSvg(S.line);
+        sk.innerHTML = T.svg; sk.setAttribute('viewBox', `0 0 ${T.w} 30`);
+        sk.style.width = (T.w * SC) + 'px'; tr.style.width = (T.w * SC) + 'px';
+        tr._lw = 110 * SC; tr._tw = T.w * SC;
+      } catch (e) {}
+    }
+  }
   drawRide(); shown = rideInfo().n; drawRide();
   tick = setInterval(drawRide, 1000);
   if (!resumeAt) { try { await document.documentElement.requestFullscreen(); } catch (e) {} }
@@ -499,6 +615,18 @@ $('tabs').addEventListener('click', e => {
 { const secs = document.querySelectorAll('.panes > section'); if (secs[1]) secs[1].classList.add('sec-lines'); if (secs[2]) secs[2].classList.add('sec-set'); }
 
 /* ---- boot ---- */
+function mergeState(a, b) {
+  if (!b || typeof b !== 'object' || typeof b.stamps !== 'object' || typeof b.pos !== 'object' || !LINES[b.line]) return a;
+  const useB = (b.t || 0) > (a.t || 0);
+  const r = JSON.parse(JSON.stringify(useB ? b : a)), o = useB ? a : b;
+  r.stamps = r.stamps || {}; r.done = r.done || {}; r.pos = r.pos || {};
+  for (const k in (o.stamps || {})) if (!(k in r.stamps)) r.stamps[k] = o.stamps[k];
+  for (const k in (o.done || {})) if (!r.done[k]) r.done[k] = o.done[k];
+  for (const k in (o.pos || {})) if (!(k in r.pos)) r.pos[k] = o.pos[k];
+  if ((o.rides || []).length > (r.rides || []).length && !useB) r.rides = o.rides;
+  return r;
+}
+try { const loc = JSON.parse(lsGet(LS) || 'null'); S = mergeState(S, loc); lsSet(LS, JSON.stringify(S)); } catch (e) {}
 render();
 const r = lsGet(LS + '-ride');
 if (r) { try { const o = JSON.parse(r); if (o.line === S.line && Date.now() - o.t < 4 * 3600000) startRide(o.t); else lsDel(LS + '-ride'); } catch (e) {} }
