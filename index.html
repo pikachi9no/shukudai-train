@@ -591,18 +591,48 @@ const rb = $('reset'); rb.insertAdjacentHTML('afterbegin', '<i></i>'); rb.classL
 rb.style.background = 'transparent'; rb.style.color = 'var(--ink)';
 holdable(rb, 3000, () => { S = {line: 'jy', pos: {jy: 0, tk: 0}, stamps: {'東京': 'start'}, done: {}, min: S.min, carry: 0, rides: [], last: null, t: 0}; save(false); });
 
+const b64u = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; const bin = atob(str); return Uint8Array.from(bin, c => c.charCodeAt(0)); };
+const ckSum = str => { let h = 7; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h.toString(36).slice(-4).padStart(4, '0'); };
+function packState() {
+  const enc = 'p' + b64u(new TextEncoder().encode(JSON.stringify(S)));
+  return 'SHUKUDAI2.' + enc + '.' + ckSum(enc);
+}
+function unpackState(text) {
+  const t = String(text || '').normalize('NFKC').replace(/[\s​-‍⁠﻿"'`「」『』]/g, '');
+  const m2 = t.match(/SHUKUDAI2\.(p[A-Za-z0-9_-]+)\.([0-9a-z]{4})/i);
+  if (m2) {
+    if (ckSum(m2[1]) !== m2[2].toLowerCase()) throw new Error('cut');
+    return JSON.parse(new TextDecoder().decode(unb64u(m2[1].slice(1))));
+  }
+  if (/SHUKUDAI2/i.test(t)) throw new Error('cut');
+  const m1 = t.match(/SHUKUDAI1:?([A-Za-z0-9+/=]+)/i);
+  if (m1) { try { return JSON.parse(decodeURIComponent(escape(atob(m1[1])))); } catch (e) { throw new Error('cut'); } }
+  throw new Error('format');
+}
 $('bkCopy').addEventListener('click', async () => {
-  const txt = 'SHUKUDAI1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  const txt = packState();
+  $('bkIn').value = txt;
   try { await navigator.clipboard.writeText(txt); $('bkMsg').textContent = 'コピーしました。メモなどに貼り付けて保存してください。'; }
-  catch (e) { $('bkIn').value = txt; $('bkIn').select(); $('bkMsg').textContent = '下の文字をすべて選んでコピーしてください。'; }
+  catch (e) { const a = $('bkIn'); a.focus(); try { a.setSelectionRange(0, txt.length); } catch (e2) {} $('bkMsg').textContent = '自動でコピーできませんでした。下の文字を長押しして「すべてを選択」→「コピー」してください。'; }
 });
 $('bkLoad').addEventListener('click', () => {
-  try {
-    const v = $('bkIn').value.trim().replace(/^SHUKUDAI1:/, '');
-    const o = JSON.parse(decodeURIComponent(escape(atob(v))));
-    if (!o || typeof o.stamps !== 'object' || typeof o.pos !== 'object' || !LINES[o.line]) throw 0;
-    S = o; $('bkIn').value = ''; $('bkMsg').textContent = '読み込みました。'; save(false);
-  } catch (e) { $('bkMsg').textContent = '読み込めませんでした。文字が全部貼り付けられているか確認してください。'; }
+  let o;
+  try { o = unpackState($('bkIn').value); }
+  catch (e) {
+    $('bkMsg').textContent = e && e.message === 'format' ? 'バックアップの文字が見つかりませんでした。SHUKUDAI で始まる文字を、最初から最後まで貼り付けてください。'
+      : '文字が途中で切れているか、変わっているようです。保存した文字を、最初から最後まですべてコピーして貼り付けてください。';
+    return;
+  }
+  if (!o || typeof o !== 'object' || typeof o.stamps !== 'object') { $('bkMsg').textContent = '記録の形が正しくありませんでした。'; return; }
+  if (typeof o.pos !== 'object' || !o.pos) o.pos = {};
+  if (!LINES[o.line]) o.line = 'jy';
+  o.done = o.done || {}; o.rides = Array.isArray(o.rides) ? o.rides : [];
+  if (typeof o.min !== 'number') o.min = S.min;
+  o.t = Date.now();
+  S = mergeState(S, o);
+  $('bkIn').value = ''; $('bkMsg').textContent = '読み込みました。いまの記録と合わせました。';
+  save(false);
 });
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}
 $('tabs').addEventListener('click', e => {
